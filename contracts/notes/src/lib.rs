@@ -1,51 +1,76 @@
 #![no_std]
 use soroban_sdk::{contract, contractimpl, contracttype, symbol_short, Env, String, Symbol, Vec};
 
-// Struktur data yang akan menyimpan notes
+// 1. Struktur Data Tiket
 #[contracttype]
 #[derive(Clone, Debug)]
-pub struct Note {
-
+pub struct Ticket {
+    pub id: u64,
+    pub movie_title: String,
+    pub seat: String,
+    pub price: u32,
 }
 
-// Storage key untuk data notes
-// const NOTE_DATA: Symbol = symbol_short!("NOTE_DATA");
+const TICKET_DATA: Symbol = symbol_short!("TICKETS");
 
 #[contract]
-pub struct NotesContract;
+pub struct CinemaTicketContract;
 
 #[contractimpl]
-impl NotesContract {
-    // Fungsi untuk mendapatkan semua notes
-    pub fn get_notes(env: Env) -> Vec<Note> {
-        // 1. ambil data notes dari storage
-        
-        return [];
+impl CinemaTicketContract {
+    
+    // Fungsi untuk mendapatkan semua tiket (Read)
+    pub fn get_all_tickets(env: Env) -> Vec<Ticket> {
+        env.storage().instance().get(&TICKET_DATA).unwrap_or(Vec::new(&env))
     }
 
-    // Fungsi untuk membuat note baru
-    pub fn create_note(env: Env, title: String, content: String) -> String {
-        // 1. ambil data notes dari storage
-        
-        // 2. Buat object note baru
-        
-        // 3. tambahkan note baru ke notes lama
-        
-        // 4. simpan notes ke storage
-        
-        return String::from_str(&env, "Notes berhasil ditambahkan");
+    // Fungsi untuk memesan tiket (Create)
+    pub fn book_ticket(env: Env, movie_title: String, seat: String, price: u32) -> String {
+        let mut tickets: Vec<Ticket> = Self::get_all_tickets(env.clone());
+
+        // Cek apakah kursi sudah dipesan
+        for i in 0..tickets.len() {
+            if tickets.get(i).unwrap().seat == seat {
+                return String::from_str(&env, "Gagal: Kursi sudah terisi!");
+            }
+        }
+
+        let new_ticket = Ticket {
+            id: env.prng().gen::<u64>(),
+            movie_title,
+            seat,
+            price,
+        };
+
+        tickets.push_back(new_ticket);
+        env.storage().instance().set(&TICKET_DATA, &tickets);
+
+        String::from_str(&env, "Berhasil: Tiket telah dipesan!")
     }
 
-    // Fungsi untuk menghapus notes berdasarkan id
-    pub fn delete_note(env: Env, id: u64) -> String {
-        // 1. ambil data notes dari storage 
+    // Fungsi untuk membatalkan tiket (Delete)
+    pub fn cancel_ticket(env: Env, id: u64) -> String {
+        let mut tickets: Vec<Ticket> = Self::get_all_tickets(env.clone());
+        let mut found_index: Option<u32> = None;
 
-        // 2. cari index note yang akan dihapus menggunakan perulangan
+        for i in 0..tickets.len() {
+            if tickets.get(i).unwrap().id == id {
+                found_index = Some(i);
+                break;
+            }
+        }
 
-        return String::from_str(&env, "Notes tidak ditemukan")
+        if let Some(index) = found_index {
+            tickets.remove(index);
+            env.storage().instance().set(&TICKET_DATA, &tickets);
+            return String::from_str(&env, "Berhasil: Tiket dibatalkan");
+        }
+
+        String::from_str(&env, "Gagal: Tiket tidak ditemukan")
     }
 }
 
+// Menghubungkan file test.rs
 mod test;
 
 
